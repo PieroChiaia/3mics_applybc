@@ -1,0 +1,803 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>F-PRESS boundary editor · CUF cross-section</title>
+<style>
+:root{
+  --bg:#f5f6f8; --panel:#ffffff; --ink:#1c232b; --muted:#5f6b78; --line:#e3e7ec;
+  --field:#cfd6de; --accent:#2457d6; --ok:#17803d; --warn:#b45309;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{
+  display:grid; grid-template-columns:390px 1fr; height:100vh; overflow:hidden;
+  font:13px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); background:var(--bg);
+}
+aside{background:var(--panel);border-right:1px solid var(--line);overflow-y:auto;padding:16px 16px 48px}
+h1{font-size:17px;margin:0;letter-spacing:-.01em}
+.sub{color:var(--muted);margin:2px 0 12px}
+section{border-top:1px solid var(--line);padding:12px 0 10px}
+h2{font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);margin:0 0 8px;font-weight:650}
+input[type=text],input[type=number],select,textarea{
+  font:inherit;color:inherit;padding:4px 6px;border:1px solid var(--field);border-radius:5px;background:#fff;min-width:0
+}
+input[type=color]{width:28px;height:26px;padding:0;border:1px solid var(--field);border-radius:5px;background:#fff;cursor:pointer}
+button{font:inherit;color:inherit;padding:5px 10px;border:1px solid var(--field);border-radius:6px;background:#fff;cursor:pointer}
+button:hover{background:#eef1f5}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button.primary:hover{background:#1d47b3}
+button.icon{padding:3px 7px;line-height:1}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0}
+.row label{display:flex;gap:5px;align-items:center}
+.grid2{display:grid;grid-template-columns:auto 1fr;gap:6px 10px;align-items:center}
+.drop{border:1.5px dashed #b6c0cb;border-radius:9px;padding:12px;text-align:center;color:var(--muted)}
+.drop.over{border-color:var(--accent);background:#eef3ff}
+.files{display:grid;grid-template-columns:auto 1fr;gap:6px 8px;align-items:center;margin-top:10px;text-align:left}
+.files .name{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink)}
+.filebtn{position:relative;overflow:hidden;display:inline-block}
+.filebtn input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.info{font-size:12px;color:var(--muted);margin-top:8px}
+.ok{color:var(--ok)} .warn{color:var(--warn)}
+.group{border:1px solid var(--line);border-left:5px solid var(--gc);border-radius:8px;padding:8px 8px 6px;margin-bottom:8px;background:#fff}
+.group.active{background:color-mix(in srgb,var(--gc) 7%,#fff);border-color:color-mix(in srgb,var(--gc) 45%,var(--line));border-left-color:var(--gc)}
+.group .top{display:flex;gap:6px;align-items:center}
+.group .top input[type=text]{flex:1}
+.group .count{font-size:12px;color:var(--muted);min-width:54px;text-align:right}
+.group .params{display:grid;grid-template-columns:1fr 1.5fr 64px;gap:6px;margin-top:6px}
+.group .params label{display:flex;flex-direction:column;font-size:11px;color:var(--muted);gap:2px;min-width:0}
+.group .params input,.group .params select{width:100%}
+.group .gwarn{font-size:11.5px;color:var(--warn);margin-top:4px}
+textarea#out{width:100%;height:280px;font:12px/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre;overflow:auto;resize:vertical;background:#fbfcfd}
+textarea#imp{width:100%;height:110px;font:12px/1.4 ui-monospace,Menlo,Consolas,monospace;white-space:pre}
+details summary{cursor:pointer;color:var(--muted);margin:6px 0}
+main{position:relative;overflow:hidden;background:#fafbfc}
+canvas{display:block;width:100%;height:100%;touch-action:none}
+#toolbar{position:absolute;top:10px;left:10px;right:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;pointer-events:none}
+#toolbar>*{pointer-events:auto}
+.seg{display:inline-flex;border:1px solid var(--field);border-radius:7px;overflow:hidden;background:#fff}
+.seg button{border:0;border-radius:0;border-right:1px solid var(--field)}
+.seg button:last-child{border-right:0}
+.seg button.on{background:var(--ink);color:#fff}
+#activeChip{display:inline-flex;gap:6px;align-items:center;background:#fff;border:1px solid var(--field);border-radius:7px;padding:4px 9px}
+#activeChip i{width:11px;height:11px;border-radius:3px;display:inline-block}
+#tip{position:absolute;pointer-events:none;background:rgba(18,22,28,.93);color:#fff;padding:6px 9px;border-radius:6px;font-size:12px;display:none;white-space:nowrap;line-height:1.4;z-index:5}
+#empty{position:absolute;inset:0;display:flex;flex-direction:column;gap:6px;align-items:center;justify-content:center;color:var(--muted);font-size:15px;pointer-events:none;text-align:center}
+#help{position:absolute;bottom:10px;left:10px;right:10px;font-size:11.5px;color:var(--muted);pointer-events:none}
+kbd{font:11px ui-monospace,Menlo,monospace;border:1px solid var(--field);border-bottom-width:2px;border-radius:4px;padding:0 4px;background:#fff}
+@media (max-width:860px){
+  body{grid-template-columns:1fr;grid-template-rows:auto 70vh;height:auto;overflow:auto}
+  main{height:70vh}
+}
+</style>
+</head>
+<body>
+<aside>
+  <h1>F-PRESS boundary editor</h1>
+  <p class="sub">Load a CUF cross-section mesh, pick element sides, export the <code>F-PRESS</code> list.</p>
+
+  <section>
+    <h2>1 · Mesh files</h2>
+    <div class="drop" id="drop">
+      Drop the connectivity and node files here (both at once is fine)
+      <div class="files">
+        <span class="filebtn"><button type="button">Connectivity…</button><input type="file" id="fConn"></span>
+        <span class="name" id="nConn">no file</span>
+        <span class="filebtn"><button type="button">Nodes…</button><input type="file" id="fMesh"></span>
+        <span class="name" id="nMesh">no file</span>
+      </div>
+    </div>
+    <div class="info" id="meshInfo">Connectivity lines: <code>Q16 id prop n1 … n16</code> (Q4 / Q9 / Q16).<br>Node lines: <code>id x y z</code> (Fortran <code>D</code> exponents OK).</div>
+  </section>
+
+  <section>
+    <h2>2 · View</h2>
+    <div class="row">
+      <label>Horizontal <select id="axH"><option value="0">x</option><option value="1">y</option><option value="2">z</option></select></label>
+      <label>Vertical <select id="axV"><option value="0">x</option><option value="1">y</option><option value="2">z</option></select></label>
+      <label><input type="checkbox" id="flipH"> flip H</label>
+      <label><input type="checkbox" id="flipV"> flip V</label>
+    </div>
+    <div class="row">
+      <label><input type="checkbox" id="oElIds"> element IDs</label>
+      <label><input type="checkbox" id="oSideNums"> side numbers</label>
+      <label><input type="checkbox" id="oFirst"> local node 1</label>
+      <label><input type="checkbox" id="oNodeIds"> node IDs</label>
+      <label><input type="checkbox" id="oAll"> interior sides selectable</label>
+    </div>
+    <div class="info" id="orientInfo"></div>
+  </section>
+
+  <section>
+    <h2>3 · Load groups</h2>
+    <div id="groups"></div>
+    <div class="row"><button id="addGroup">+ Add group</button></div>
+    <div class="info">A <b>signed value</b> is written as typed. A <b>force direction</b> (e.g. “↓ −z”) works like the arrows in a sketch: each side gets + or − automatically depending on whether that arrow pushes into the face or pulls away from it.</div>
+  </section>
+
+  <section>
+    <h2>4 · Output settings</h2>
+    <div class="grid2">
+      <span>Keyword</span><input type="text" id="kw" value="F-PRESS">
+      <span>WHICH_FEM</span><input type="text" id="fem" value="ALL">
+      <span>First ID</span><input type="number" id="startId" value="1" min="0" step="1">
+      <span>Sign convention</span>
+      <select id="conv">
+        <option value="comp">+ = pushes into the face (compression)</option>
+        <option value="tens">+ = along outward normal (tension)</option>
+      </select>
+      <span>Order in group</span>
+      <select id="order">
+        <option value="geo">along the boundary</option>
+        <option value="el">by element ID</option>
+        <option value="sel">in selection order</option>
+      </select>
+    </div>
+  </section>
+
+  <section>
+    <h2>5 · F-PRESS list</h2>
+    <textarea id="out" readonly spellcheck="false"></textarea>
+    <div class="row">
+      <button class="primary" id="copy">Copy</button>
+      <button id="download">Download .dat</button>
+      <span class="info" id="outInfo" style="margin:0"></span>
+    </div>
+    <div class="info warn" id="outWarn"></div>
+    <details>
+      <summary>Import an existing F-PRESS list (to view or edit it)</summary>
+      <textarea id="imp" spellcheck="false" placeholder="F-PRESS   1   ALL   45   4    P"></textarea>
+      <div class="row"><button id="doImp">Import (replaces current groups)</button></div>
+    </details>
+    <details>
+      <summary>Save / load a session</summary>
+      <div class="row">
+        <button id="saveSess">Save session (.json)</button>
+        <span class="filebtn"><button type="button">Load session…</button><input type="file" id="loadSess" accept=".json,application/json"></span>
+      </div>
+    </details>
+  </section>
+</aside>
+
+<main id="main">
+  <canvas id="cv"></canvas>
+  <div id="toolbar">
+    <div class="seg" id="modes">
+      <button data-mode="select" class="on" title="S">Select</button>
+      <button data-mode="erase" title="E">Erase</button>
+      <button data-mode="pan" title="P">Pan</button>
+    </div>
+    <button id="fit" title="F">Fit</button>
+    <button id="clearAll">Clear all</button>
+    <span id="activeChip"><i></i><span>no group</span></span>
+  </div>
+  <div id="empty"><div>Drop your connectivity + node files here</div><div style="font-size:12px">or use the buttons in the left panel</div></div>
+  <div id="tip"></div>
+  <div id="help">Click a boundary side to assign/unassign it to the active group · drag a box to assign many · <kbd>Alt</kbd>/<kbd>Ctrl</kbd>-drag or Erase mode removes · right/middle-drag or <kbd>Space</kbd>-drag pans · wheel zooms · <kbd>F</kbd> fit</div>
+</main>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const AXN = ['x','y','z'];
+const PALETTE = ['#e53935','#1e88e5','#43a047','#f2b705','#8e24aa','#fb8c00','#00897b','#d81b60','#6d4c41','#546e7a'];
+const TYPES = {Q4:{p:1,n:4}, Q8:{p:2,n:8}, Q9:{p:2,n:9}, Q16:{p:3,n:16}};
+
+const S = {
+  nodes:new Map(), elements:[], connText:null, meshText:null, connName:'', meshName:'',
+  h:0, v:2, flipH:false, flipV:false,
+  P:new Map(), geo:[], sides:[], sideByKey:new Map(), bbox:null,
+  groups:[], active:null, nextGid:1, assign:new Map(), seq:0,
+  mode:'select', view:{scale:1, ox:0, oy:0}, W:0, H:0,
+  hover:-1, drag:null, pan:null, space:false,
+  opts:{elIds:false, sideNums:false, firstNode:false, nodeIds:false, allSides:false},
+  out:{kw:'F-PRESS', fem:'ALL', start:1, conv:'comp', order:'geo'}
+};
+window.__fpress = S; // handy for debugging from the console
+
+/* ---------------- parsing ---------------- */
+const num = s => Number(String(s).replace(/[dD]/g,'E'));
+
+function parseMesh(text){
+  const nodes = new Map();
+  for (const line of text.split(/\r?\n/)){
+    const t = line.trim().split(/[\s,;]+/).filter(Boolean);
+    if (t.length < 3) continue;
+    const v = t.map(num);
+    if (v.some(Number.isNaN) || !Number.isInteger(v[0])) continue;
+    nodes.set(v[0], t.length >= 4 ? [v[1],v[2],v[3]] : [v[1],v[2],0]);
+  }
+  return nodes;
+}
+
+function parseConn(text){
+  const els = [], skipped = {};
+  for (const line of text.split(/\r?\n/)){
+    const t = line.trim().split(/[\s,;]+/).filter(Boolean);
+    if (t.length < 5) continue;
+    let type = null, i = 0;
+    if (/^[A-Za-z]/.test(t[0])){ type = t[0].toUpperCase(); i = 1; }
+    const rest = t.slice(i).map(Number);
+    if (rest.some(x => !Number.isInteger(x))) continue;
+    const id = rest[0], r = rest.slice(1);
+    let def = type ? TYPES[type] : null;
+    if (type && !def){ skipped[type] = (skipped[type]||0)+1; continue; }
+    if (!def){
+      for (const k of ['Q16','Q9','Q4']){
+        const d = TYPES[k];
+        if (r.length === d.n || r.length === d.n+1){ def = d; type = k; break; }
+      }
+    }
+    if (!def || r.length < def.n) continue;
+    els.push({id, type, p:def.p, nodes:r.slice(r.length-def.n)});
+  }
+  return {els, skipped};
+}
+
+function classify(name, text){
+  const n = name.toUpperCase();
+  if (/CONN/.test(n)) return 'conn';
+  if (/MESH|NODE|COORD|XYZ/.test(n)) return 'mesh';
+  const lines = text.split(/\r?\n/).slice(0, 80);
+  if (lines.some(l => /^\s*[A-Za-z]+\d+\s+\d+/.test(l))) return 'conn';
+  if (lines.some(l => /\d[dDeE][+-]?\d/.test(l) || /\d\.\d/.test(l))) return 'mesh';
+  return 'conn';
+}
+
+/* ---------------- geometry ---------------- */
+function lag(sp, xi){
+  const m = sp.length; let x = 0, y = 0;
+  for (let k = 0; k < m; k++){
+    const xk = -1 + 2*k/(m-1); let L = 1;
+    for (let j = 0; j < m; j++) if (j !== k){ const xj = -1 + 2*j/(m-1); L *= (xi-xj)/(xk-xj); }
+    x += L*sp[k][0]; y += L*sp[k][1];
+  }
+  return [x,y];
+}
+const sampleSide = (sp, n) => Array.from({length:n+1}, (_,i) => lag(sp, -1 + 2*i/n));
+
+function build(){
+  const sH = S.flipH ? -1 : 1, sV = S.flipV ? -1 : 1;
+  S.P = new Map();
+  for (const [id,c] of S.nodes) S.P.set(id, [c[S.h]*sH, c[S.v]*sV]);
+  const sides = [], keyCount = new Map(), missing = new Set();
+  let ccw = 0, cw = 0;
+  let bx0 = Infinity, by0 = Infinity, bx1 = -Infinity, by1 = -Infinity;
+  S.geo = S.elements.map((e, eIdx) => {
+    const pts = e.nodes.map(n => { const q = S.P.get(n); if (!q){ missing.add(n); return [0,0]; } return q; });
+    for (const q of pts){ bx0 = Math.min(bx0,q[0]); bx1 = Math.max(bx1,q[0]); by0 = Math.min(by0,q[1]); by1 = Math.max(by1,q[1]); }
+    const p = e.p, nb = 4*p;
+    const cor = [0,p,2*p,3*p].map(k => pts[k]);
+    let A = 0; for (let k = 0; k < 4; k++){ const a = cor[k], b = cor[(k+1)%4]; A += a[0]*b[1]-b[0]*a[1]; } A /= 2;
+    if (A > 0) ccw++; else cw++;
+    let cx = 0, cy = 0; for (const q of pts){ cx += q[0]; cy += q[1]; } cx /= pts.length; cy /= pts.length;
+    const outline = [], sideIdx = [];
+    for (let s = 0; s < 4; s++){
+      const loc = []; for (let k = 0; k <= p; k++) loc.push((p*s+k) % nb);
+      const ids = loc.map(k => e.nodes[k]), sp = loc.map(k => pts[k]);
+      const samp = sampleSide(sp, p === 1 ? 1 : 12);
+      for (let k = 0; k < samp.length-1; k++) outline.push(samp[k]);
+      const mid = lag(sp, 0), a = lag(sp, -0.02), b = lag(sp, 0.02);
+      let tx = b[0]-a[0], ty = b[1]-a[1]; const L = Math.hypot(tx,ty) || 1; tx /= L; ty /= L;
+      let nx = ty, ny = -tx;
+      if (nx*(mid[0]-cx) + ny*(mid[1]-cy) < 0){ nx = -nx; ny = -ny; }
+      let sx0 = Infinity, sy0 = Infinity, sx1 = -Infinity, sy1 = -Infinity;
+      for (const q of samp){ sx0 = Math.min(sx0,q[0]); sx1 = Math.max(sx1,q[0]); sy0 = Math.min(sy0,q[1]); sy1 = Math.max(sy1,q[1]); }
+      const key = [...ids].sort((x,y) => x-y).join('-');
+      keyCount.set(key, (keyCount.get(key)||0) + 1);
+      sideIdx.push(sides.length);
+      sides.push({el:e.id, eIdx, side:s+1, ids, samp, mid, n:[nx,ny], key, bb:[sx0,sy0,sx1,sy1]});
+    }
+    return {e, pts, outline, c:[cx,cy], A, sideIdx, diag:Math.hypot(cor[2][0]-cor[0][0], cor[2][1]-cor[0][1])};
+  });
+  for (const s of sides) s.free = keyCount.get(s.key) === 1;
+  S.sides = sides;
+  S.sideByKey = new Map(sides.map((s,i) => [s.el+':'+s.side, i]));
+  S.bbox = isFinite(bx0) ? [bx0,by0,bx1,by1] : null;
+  return {ccw, cw, missing};
+}
+
+/* ---------------- loads ---------------- */
+function negate(v){ v = v.trim(); if (v.startsWith('-')) return v.slice(1); if (v.startsWith('+')) return '-'+v.slice(1); return '-'+v; }
+function dirVec(mode){
+  const sH = S.flipH ? -1 : 1, sV = S.flipV ? -1 : 1;
+  return {'+h':[sH,0], '-h':[-sH,0], '+v':[0,sV], '-v':[0,-sV]}[mode];
+}
+function sideLoad(s, g){
+  const val = (g.value || '').trim() || '0';
+  const posIsComp = S.out.conv === 'comp';
+  if (g.mode === 'normal'){
+    const neg = val.startsWith('-');
+    return {comp: posIsComp ? !neg : neg, warn:false, val};
+  }
+  const d = dirVec(g.mode);
+  const dot = d[0]*s.n[0] + d[1]*s.n[1];
+  const comp = dot < 0;                        // arrow points into the face
+  return {comp, warn: Math.abs(dot) < 0.5, val: comp === posIsComp ? val : negate(val)};
+}
+const groupById = id => S.groups.find(g => g.id === id);
+
+function sortedItems(g){
+  const items = [];
+  for (const [si,a] of S.assign) if (a.g === g.id) items.push({si, t:a.t, s:S.sides[si]});
+  if (S.out.order === 'el') items.sort((a,b) => a.s.el - b.s.el || a.s.side - b.s.side);
+  else if (S.out.order === 'sel') items.sort((a,b) => a.t - b.t);
+  else if (items.length){
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    for (const it of items){ const m = it.s.mid; x0 = Math.min(x0,m[0]); x1 = Math.max(x1,m[0]); y0 = Math.min(y0,m[1]); y1 = Math.max(y1,m[1]); }
+    const tol = 1e-9*Math.max(1, x1-x0, y1-y0);
+    const byX = (x1-x0) >= (y1-y0);
+    items.sort((a,b) => {
+      const A = a.s.mid, B = b.s.mid;
+      const p = byX ? A[0]-B[0] : A[1]-B[1], q = byX ? A[1]-B[1] : A[0]-B[0];
+      return Math.abs(p) > tol ? p : q;
+    });
+  }
+  return items;
+}
+
+function makeOutput(){
+  const rows = [], warns = [];
+  let id = Math.max(0, parseInt(S.out.start, 10) || 0);
+  for (const g of S.groups){
+    for (const it of sortedItems(g)){
+      const L = sideLoad(it.s, g);
+      if (L.warn) warns.push(`el ${it.s.el} side ${it.s.side} (${g.name})`);
+      rows.push([S.out.kw, String(id++), (g.fem || '').trim() || S.out.fem, String(it.s.el), String(it.s.side), L.val]);
+    }
+  }
+  const w = [0,0,0,0,0,0];
+  for (const r of rows) r.forEach((c,i) => w[i] = Math.max(w[i], c.length));
+  const text = rows.map(r => r[0].padEnd(w[0]) + r.slice(1).map((c,i) => '   ' + c.padStart(w[i+1])).join('')).join('\n');
+  $('out').value = text;
+  $('outInfo').textContent = rows.length ? `${rows.length} line${rows.length>1?'s':''}` : '';
+  $('outWarn').textContent = warns.length
+    ? `⚠ ${warns.length} side${warns.length>1?'s are':' is'} nearly parallel to the group's force direction, so the sign may not be what you meant: ` + warns.slice(0,6).join(', ') + (warns.length>6?' …':'')
+    : '';
+}
+
+/* ---------------- view ---------------- */
+const cv = $('cv'), ctx = cv.getContext('2d');
+function resize(){
+  const r = $('main').getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+  S.W = r.width; S.H = r.height;
+  cv.width = Math.round(r.width*dpr); cv.height = Math.round(r.height*dpr);
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  draw();
+}
+new ResizeObserver(resize).observe($('main'));
+
+function fit(){
+  if (!S.bbox) return;
+  const [x0,y0,x1,y1] = S.bbox, m = 70;
+  const w = Math.max(x1-x0, 1e-12), h = Math.max(y1-y0, 1e-12);
+  const sc = Math.min((S.W-2*m)/w, (S.H-2*m-40)/h);
+  S.view.scale = sc > 0 ? sc : 1;
+  S.view.ox = S.W/2 - (x0+x1)/2*S.view.scale;
+  S.view.oy = S.H/2 + 10 + (y0+y1)/2*S.view.scale;
+  draw();
+}
+const toScr = q => [S.view.ox + q[0]*S.view.scale, S.view.oy - q[1]*S.view.scale];
+const toData = (x,y) => [(x - S.view.ox)/S.view.scale, (S.view.oy - y)/S.view.scale];
+const selectable = s => s.free || S.opts.allSides;
+
+function polyPath(pts, close){
+  ctx.beginPath();
+  pts.forEach((q,i) => { const [x,y] = toScr(q); i ? ctx.lineTo(x,y) : ctx.moveTo(x,y); });
+  if (close) ctx.closePath();
+}
+function arrow(x0,y0,x1,y1,color,dashed){
+  const a = Math.atan2(y1-y0, x1-x0), hl = 8;
+  ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = 2.2;
+  ctx.setLineDash(dashed ? [4,3] : []);
+  ctx.beginPath(); ctx.moveTo(x0,y0); ctx.lineTo(x1 - Math.cos(a)*hl*.6, y1 - Math.sin(a)*hl*.6); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.beginPath(); ctx.moveTo(x1,y1);
+  ctx.lineTo(x1 - hl*Math.cos(a-0.42), y1 - hl*Math.sin(a-0.42));
+  ctx.lineTo(x1 - hl*Math.cos(a+0.42), y1 - hl*Math.sin(a+0.42));
+  ctx.closePath(); ctx.fill();
+}
+
+function draw(){
+  ctx.clearRect(0,0,S.W,S.H);
+  $('empty').style.display = S.geo.length ? 'none' : 'flex';
+  if (!S.geo.length) return;
+  const sc = S.view.scale;
+  // elements
+  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  ctx.fillStyle = '#dfe3e8'; ctx.strokeStyle = '#a3acb7'; ctx.lineWidth = 0.7;
+  for (const g of S.geo){ polyPath(g.outline, true); ctx.fill(); ctx.stroke(); }
+  // free edges
+  ctx.strokeStyle = '#2f3742'; ctx.lineWidth = 1.6;
+  for (const s of S.sides) if (s.free){ polyPath(s.samp); ctx.stroke(); }
+  // assigned sides
+  for (const [si,a] of S.assign){
+    const g = groupById(a.g); if (!g) continue;
+    ctx.strokeStyle = g.color; ctx.lineWidth = 5.5;
+    polyPath(S.sides[si].samp); ctx.stroke();
+  }
+  // hover
+  if (S.hover >= 0){
+    const s = S.sides[S.hover], g = groupById(S.active);
+    ctx.strokeStyle = '#111'; ctx.lineWidth = 9; ctx.globalAlpha = .18;
+    polyPath(s.samp); ctx.stroke(); ctx.globalAlpha = 1;
+    ctx.strokeStyle = g ? g.color : '#111'; ctx.lineWidth = 2.5; ctx.setLineDash([5,4]);
+    polyPath(s.samp); ctx.stroke(); ctx.setLineDash([]);
+  }
+  // arrows
+  const AL = 24, gap = 4;
+  for (const [si,a] of S.assign){
+    const g = groupById(a.g); if (!g) continue;
+    const s = S.sides[si], L = sideLoad(s, g);
+    const [mx,my] = toScr(s.mid), nx = s.n[0], ny = -s.n[1];
+    if (L.comp) arrow(mx+nx*(AL+gap), my+ny*(AL+gap), mx+nx*gap, my+ny*gap, g.color, L.warn);
+    else        arrow(mx+nx*gap, my+ny*gap, mx+nx*(AL+gap), my+ny*(AL+gap), g.color, L.warn);
+  }
+  // labels
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  if (S.opts.firstNode){
+    ctx.fillStyle = '#c2185b';
+    for (const g of S.geo){
+      const p0 = g.pts[0], q = [p0[0] + (g.c[0]-p0[0])*0.14, p0[1] + (g.c[1]-p0[1])*0.14];
+      const [x,y] = toScr(q); ctx.beginPath(); ctx.arc(x,y,3.2,0,7); ctx.fill();
+    }
+  }
+  if (S.opts.sideNums){
+    ctx.font = '600 10.5px system-ui,sans-serif'; ctx.fillStyle = '#4a5562';
+    for (const g of S.geo){
+      if (g.diag*sc < 34) continue;
+      for (const si of g.sideIdx){
+        const s = S.sides[si], off = Math.min(11/sc, g.diag*0.18);
+        const [x,y] = toScr([s.mid[0]-s.n[0]*off, s.mid[1]-s.n[1]*off]);
+        ctx.fillText(String(s.side), x, y);
+      }
+    }
+  }
+  if (S.opts.elIds){
+    ctx.font = '600 11px system-ui,sans-serif'; ctx.fillStyle = '#1c232b';
+    for (const g of S.geo){ if (g.diag*sc < 18) continue; const [x,y] = toScr(g.c); ctx.fillText(String(g.e.id), x, y); }
+  }
+  if (S.opts.nodeIds){
+    ctx.font = '9.5px system-ui,sans-serif'; ctx.fillStyle = '#6b4d00';
+    const used = new Set(); for (const g of S.geo) for (const n of g.e.nodes) used.add(n);
+    for (const n of used){
+      const [x,y] = toScr(S.P.get(n) || [0,0]);
+      if (x < -20 || y < -20 || x > S.W+20 || y > S.H+20) continue;
+      ctx.beginPath(); ctx.arc(x,y,1.6,0,7); ctx.fill(); ctx.fillText(String(n), x, y-8);
+    }
+  }
+  // selection box
+  if (S.drag && S.drag.moved){
+    const d = S.drag, x = Math.min(d.x0,d.x), y = Math.min(d.y0,d.y), w = Math.abs(d.x-d.x0), h = Math.abs(d.y-d.y0);
+    const g = groupById(S.active), col = d.erase ? '#c62828' : (g ? g.color : '#2457d6');
+    ctx.fillStyle = col; ctx.globalAlpha = .08; ctx.fillRect(x,y,w,h); ctx.globalAlpha = 1;
+    ctx.strokeStyle = col; ctx.lineWidth = 1.2; ctx.setLineDash([5,3]); ctx.strokeRect(x,y,w,h); ctx.setLineDash([]);
+  }
+}
+
+/* ---------------- interaction ---------------- */
+function pickSide(mx, my){
+  const [u,v] = toData(mx,my), tol = 8/S.view.scale;
+  let best = -1, bd = tol;
+  S.sides.forEach((s,i) => {
+    if (!selectable(s)) return;
+    const b = s.bb;
+    if (u < b[0]-tol || u > b[2]+tol || v < b[1]-tol || v > b[3]+tol) return;
+    for (let k = 0; k < s.samp.length-1; k++){
+      const [ax,ay] = s.samp[k], [bx,by] = s.samp[k+1];
+      const dx = bx-ax, dy = by-ay, L2 = dx*dx+dy*dy || 1e-30;
+      const t = Math.max(0, Math.min(1, ((u-ax)*dx + (v-ay)*dy)/L2));
+      const d = Math.hypot(u-ax-t*dx, v-ay-t*dy);
+      if (d < bd){ bd = d; best = i; }
+    }
+  });
+  return best;
+}
+function ensureGroup(){ if (!groupById(S.active)) addGroup(); return S.active; }
+function assign(si){ S.assign.set(si, {g:ensureGroup(), t:++S.seq}); }
+
+function showTip(mx, my){
+  const tip = $('tip');
+  if (S.hover < 0 || S.drag || S.pan){ tip.style.display = 'none'; return; }
+  const s = S.sides[S.hover], a = S.assign.get(S.hover);
+  let html = `<b>Element ${s.el} · side ${s.side}</b><br>nodes ${s.ids.join(' – ')}<br>${s.free ? 'boundary side' : 'interior side'}`;
+  if (a){ const g = groupById(a.g); if (g){ const L = sideLoad(s,g); html += `<br><span style="color:${g.color}">■</span> ${esc(g.name)}: <b>${esc(L.val)}</b> (${L.comp?'compression':'tension'})`; } }
+  tip.innerHTML = html; tip.style.display = 'block';
+  const r = tip.getBoundingClientRect();
+  tip.style.left = Math.min(mx+14, S.W - r.width - 6) + 'px';
+  tip.style.top = Math.min(my+14, S.H - r.height - 6) + 'px';
+}
+const esc = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const mpos = ev => { const r = cv.getBoundingClientRect(); return [ev.clientX - r.left, ev.clientY - r.top]; };
+
+cv.addEventListener('contextmenu', ev => ev.preventDefault());
+cv.addEventListener('pointerdown', ev => {
+  if (!S.geo.length) return;
+  const [x,y] = mpos(ev);
+  cv.setPointerCapture(ev.pointerId);
+  if (ev.button === 1 || ev.button === 2 || S.mode === 'pan' || S.space){
+    S.pan = {x, y, ox:S.view.ox, oy:S.view.oy}; cv.style.cursor = 'grabbing'; return;
+  }
+  if (ev.button !== 0) return;
+  S.drag = {x0:x, y0:y, x, y, moved:false, erase: S.mode === 'erase' || ev.altKey || ev.ctrlKey || ev.metaKey};
+});
+cv.addEventListener('pointermove', ev => {
+  const [x,y] = mpos(ev);
+  if (S.pan){ S.view.ox = S.pan.ox + x - S.pan.x; S.view.oy = S.pan.oy + y - S.pan.y; draw(); return; }
+  if (S.drag){
+    S.drag.x = x; S.drag.y = y;
+    if (Math.hypot(x-S.drag.x0, y-S.drag.y0) > 4) S.drag.moved = true;
+    $('tip').style.display = 'none'; draw(); return;
+  }
+  const h = S.geo.length ? pickSide(x,y) : -1;
+  if (h !== S.hover){ S.hover = h; draw(); }
+  cv.style.cursor = S.mode === 'pan' || S.space ? 'grab' : (h >= 0 ? 'pointer' : 'crosshair');
+  showTip(x,y);
+});
+cv.addEventListener('pointerup', ev => {
+  if (S.pan){ S.pan = null; cv.style.cursor = 'crosshair'; return; }
+  const d = S.drag; if (!d) return; S.drag = null;
+  if (d.moved){
+    const x0 = Math.min(d.x0,d.x), x1 = Math.max(d.x0,d.x), y0 = Math.min(d.y0,d.y), y1 = Math.max(d.y0,d.y);
+    S.sides.forEach((s,i) => {
+      if (!selectable(s)) return;
+      const [mx,my] = toScr(s.mid);
+      if (mx < x0 || mx > x1 || my < y0 || my > y1) return;
+      if (d.erase) S.assign.delete(i); else assign(i);
+    });
+  } else {
+    const si = pickSide(d.x, d.y);
+    if (si >= 0){
+      const a = S.assign.get(si);
+      if (d.erase || (a && a.g === S.active)) S.assign.delete(si); else assign(si);
+    }
+  }
+  refresh();
+});
+cv.addEventListener('pointerleave', () => { if (!S.drag && !S.pan){ S.hover = -1; $('tip').style.display = 'none'; draw(); } });
+cv.addEventListener('wheel', ev => {
+  if (!S.geo.length) return;
+  ev.preventDefault();
+  const [x,y] = mpos(ev), [u,v] = toData(x,y);
+  const f = Math.exp(-ev.deltaY * (ev.deltaMode === 1 ? 0.05 : 0.0015));
+  S.view.scale *= f; S.view.ox = x - u*S.view.scale; S.view.oy = y + v*S.view.scale;
+  draw();
+}, {passive:false});
+
+const typing = () => /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || '');
+window.addEventListener('keydown', ev => {
+  if (typing()) return;
+  if (ev.code === 'Space'){ S.space = true; ev.preventDefault(); }
+  const k = ev.key.toLowerCase();
+  if (k === 'f') fit();
+  if (k === 's') setMode('select');
+  if (k === 'e') setMode('erase');
+  if (k === 'p') setMode('pan');
+  if (k === 'escape' && S.drag){ S.drag = null; draw(); }
+});
+window.addEventListener('keyup', ev => { if (ev.code === 'Space') S.space = false; });
+
+function setMode(m){
+  S.mode = m;
+  for (const b of $('modes').querySelectorAll('button')) b.classList.toggle('on', b.dataset.mode === m);
+}
+$('modes').addEventListener('click', ev => { const m = ev.target.dataset?.mode; if (m) setMode(m); });
+$('fit').onclick = fit;
+$('clearAll').onclick = () => { if (S.assign.size && confirm('Remove every assigned side from every group?')){ S.assign.clear(); refresh(); } };
+
+/* ---------------- groups UI ---------------- */
+function dirOptions(){
+  const h = AXN[S.h], v = AXN[S.v];
+  const ah = S.flipH ? ['←','→'] : ['→','←'], av = S.flipV ? ['↓','↑'] : ['↑','↓'];
+  return [['normal','signed value as typed'],
+          ['+h',`force ${ah[0]} +${h}`], ['-h',`force ${ah[1]} −${h}`],
+          ['+v',`force ${av[0]} +${v}`], ['-v',`force ${av[1]} −${v}`]];
+}
+function addGroup(opt = {}){
+  const gid = S.nextGid++;
+  const g = Object.assign({id:gid, name:`Group ${gid}`, color:PALETTE[(gid-1) % PALETTE.length], value:'P', mode:'normal', fem:''}, opt, {id:gid});
+  S.groups.push(g); S.active = gid;
+  renderGroups(); refresh();
+  return g;
+}
+function renderGroups(){
+  const box = $('groups'); box.innerHTML = '';
+  for (const g of S.groups){
+    const d = document.createElement('div');
+    d.className = 'group' + (g.id === S.active ? ' active' : '');
+    d.style.setProperty('--gc', g.color);
+    d.innerHTML = `
+      <div class="top">
+        <input type="radio" name="activeG" ${g.id === S.active ? 'checked' : ''} title="Make this the active group">
+        <input type="color" value="${g.color}">
+        <input type="text" class="gname" value="${esc(g.name)}">
+        <span class="count" data-count="${g.id}"></span>
+        <button class="icon" data-act="clear" title="Unassign all sides of this group">⌫</button>
+        <button class="icon" data-act="del" title="Delete group">✕</button>
+      </div>
+      <div class="params">
+        <label>Pressure<input type="text" class="gval" value="${esc(g.value)}" spellcheck="false"></label>
+        <label>Mode<select class="gmode">${dirOptions().map(([v,t]) => `<option value="${v}" ${v === g.mode ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+        <label>FEM<input type="text" class="gfem" value="${esc(g.fem)}" placeholder="${esc(S.out.fem)}" spellcheck="false"></label>
+      </div>
+      <div class="gwarn" data-warn="${g.id}"></div>`;
+    const activate = () => { if (S.active !== g.id){ S.active = g.id; renderGroups(); refresh(); } };
+    d.addEventListener('mousedown', ev => { if (!ev.target.closest('button')) activate(); });
+    d.addEventListener('focusin', activate);
+    d.querySelector('input[type=color]').addEventListener('input', ev => { g.color = ev.target.value; d.style.setProperty('--gc', g.color); refresh(); });
+    d.querySelector('.gname').addEventListener('input', ev => { g.name = ev.target.value; refresh(); });
+    d.querySelector('.gval').addEventListener('input', ev => { g.value = ev.target.value; refresh(); });
+    d.querySelector('.gmode').addEventListener('change', ev => { g.mode = ev.target.value; refresh(); });
+    d.querySelector('.gfem').addEventListener('input', ev => { g.fem = ev.target.value; refresh(); });
+    d.querySelector('[data-act=clear]').onclick = () => { for (const [si,a] of [...S.assign]) if (a.g === g.id) S.assign.delete(si); refresh(); };
+    d.querySelector('[data-act=del]').onclick = () => {
+      for (const [si,a] of [...S.assign]) if (a.g === g.id) S.assign.delete(si);
+      S.groups = S.groups.filter(x => x !== g);
+      if (S.active === g.id) S.active = S.groups[0]?.id ?? null;
+      renderGroups(); refresh();
+    };
+    box.appendChild(d);
+  }
+}
+$('addGroup').onclick = () => addGroup();
+
+function refresh(){
+  const counts = new Map(), warns = new Map();
+  for (const [si,a] of S.assign){
+    counts.set(a.g, (counts.get(a.g)||0) + 1);
+    const g = groupById(a.g); if (g && sideLoad(S.sides[si], g).warn) warns.set(a.g, (warns.get(a.g)||0) + 1);
+  }
+  for (const el of document.querySelectorAll('[data-count]')){ const n = counts.get(+el.dataset.count) || 0; el.textContent = `${n} side${n === 1 ? '' : 's'}`; }
+  for (const el of document.querySelectorAll('[data-warn]')){ const n = warns.get(+el.dataset.warn) || 0; el.textContent = n ? `⚠ ${n} side${n>1?'s':''} nearly parallel to the force direction (dashed arrows)` : ''; }
+  const g = groupById(S.active), chip = $('activeChip');
+  chip.querySelector('i').style.background = g ? g.color : '#ccc';
+  chip.querySelector('span').textContent = g ? `Active: ${g.name}` : 'no group';
+  makeOutput(); draw();
+}
+
+/* ---------------- files ---------------- */
+function readFile(f){ return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsText(f); }); }
+async function takeFiles(list, forced){
+  for (const f of list){
+    const text = await readFile(f);
+    const kind = forced || classify(f.name, text);
+    if (kind === 'conn'){ S.connText = text; S.connName = f.name; } else { S.meshText = text; S.meshName = f.name; }
+  }
+  $('nConn').textContent = S.connName || 'no file';
+  $('nMesh').textContent = S.meshName || 'no file';
+  if (S.connText && S.meshText) loadMesh();
+}
+$('fConn').onchange = ev => { takeFiles(ev.target.files, 'conn'); ev.target.value = ''; };
+$('fMesh').onchange = ev => { takeFiles(ev.target.files, 'mesh'); ev.target.value = ''; };
+for (const t of [$('drop'), $('main')]){
+  t.addEventListener('dragover', ev => { ev.preventDefault(); $('drop').classList.add('over'); });
+  t.addEventListener('dragleave', () => $('drop').classList.remove('over'));
+  t.addEventListener('drop', ev => { ev.preventDefault(); $('drop').classList.remove('over'); takeFiles(ev.dataTransfer.files); });
+}
+
+function loadMesh(){
+  S.nodes = parseMesh(S.meshText);
+  const {els, skipped} = parseConn(S.connText);
+  S.elements = els;
+  // detect the cross-section plane: the coordinate that does not vary is the beam axis
+  const lo = [Infinity,Infinity,Infinity], hi = [-Infinity,-Infinity,-Infinity];
+  for (const c of S.nodes.values()) for (let k = 0; k < 3; k++){ lo[k] = Math.min(lo[k], c[k]); hi[k] = Math.max(hi[k], c[k]); }
+  const rng = [0,1,2].map(k => hi[k]-lo[k]);
+  const axis = rng.indexOf(Math.min(...rng));
+  const pl = [0,1,2].filter(k => k !== axis);
+  S.h = pl[0]; S.v = pl[1]; S.flipH = S.flipV = false;
+  $('axH').value = S.h; $('axV').value = S.v; $('flipH').checked = $('flipV').checked = false;
+  S.assign.clear(); S.seq = 0;
+  const r = rebuild();
+  const types = {}; for (const e of els) types[e.type] = (types[e.type]||0) + 1;
+  const nFree = S.sides.filter(s => s.free).length;
+  let html = `<span class="ok">✓</span> ${S.nodes.size} nodes · ${els.length} elements (${Object.entries(types).map(([k,v]) => `${v} ${k}`).join(', ') || 'none'}) · ${nFree} boundary sides<br>` +
+             `Cross-section plane ${AXN[S.h]}–${AXN[S.v]} (${AXN[axis]} is constant: beam axis)`;
+  if (Object.keys(skipped).length) html += `<br><span class="warn">Skipped unsupported types: ${Object.entries(skipped).map(([k,v]) => `${v} ${k}`).join(', ')}</span>`;
+  if (r.missing.size) html += `<br><span class="warn">⚠ ${r.missing.size} node IDs used in the connectivity are missing from the node file</span>`;
+  $('meshInfo').innerHTML = html;
+  if (!S.groups.length) addGroup(); else { renderGroups(); refresh(); }
+  fit();
+}
+function rebuild(){
+  const r = build();
+  const o = $('orientInfo');
+  if (!S.elements.length) o.textContent = '';
+  else if (r.cw === 0) o.innerHTML = `<span class="ok">✓</span> All ${r.ccw} elements run counterclockwise in this view, so sides 1→4 go counterclockwise from local node 1.`;
+  else if (r.ccw === 0) o.innerHTML = `<span class="warn">All ${r.cw} elements run clockwise in this view.</span> Side numbers still follow the node order in the file; tick a flip box if you want the picture to match the counterclockwise convention.`;
+  else o.innerHTML = `<span class="warn">⚠ Mixed orientation: ${r.ccw} counterclockwise, ${r.cw} clockwise.</span> Side numbers follow each element's own node order.`;
+  return r;
+}
+function onViewChange(){
+  const h = +$('axH').value, v = +$('axV').value;
+  if (h === v){ $('axH').value = S.h; $('axV').value = S.v; return; }
+  S.h = h; S.v = v; S.flipH = $('flipH').checked; S.flipV = $('flipV').checked;
+  if (!S.elements.length) return;
+  rebuild(); renderGroups(); refresh(); fit();
+}
+for (const id of ['axH','axV','flipH','flipV']) $(id).addEventListener('change', onViewChange);
+const optMap = {oElIds:'elIds', oSideNums:'sideNums', oFirst:'firstNode', oNodeIds:'nodeIds', oAll:'allSides'};
+for (const [id,k] of Object.entries(optMap)) $(id).addEventListener('change', ev => {
+  S.opts[k] = ev.target.checked;
+  if (k === 'allSides' && !S.opts.allSides){ for (const [si] of [...S.assign]) if (!S.sides[si].free) S.assign.delete(si); }
+  refresh();
+});
+
+/* ---------------- output settings ---------------- */
+$('kw').oninput = ev => { S.out.kw = ev.target.value.trim() || 'F-PRESS'; refresh(); };
+$('fem').oninput = ev => { S.out.fem = ev.target.value.trim() || 'ALL'; for (const el of document.querySelectorAll('.gfem')) el.placeholder = S.out.fem; refresh(); };
+$('startId').oninput = ev => { S.out.start = ev.target.value; refresh(); };
+$('conv').onchange = ev => { S.out.conv = ev.target.value; refresh(); };
+$('order').onchange = ev => { S.out.order = ev.target.value; refresh(); };
+
+$('copy').onclick = async () => {
+  const t = $('out').value; if (!t) return;
+  try { await navigator.clipboard.writeText(t); } catch { $('out').select(); document.execCommand('copy'); }
+  const b = $('copy'); b.textContent = 'Copied ✓'; setTimeout(() => b.textContent = 'Copy', 1200);
+};
+function download(name, text, type = 'text/plain'){
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], {type}));
+  a.download = name; document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 0);
+}
+$('download').onclick = () => { if ($('out').value) download('F_PRESS.dat', $('out').value + '\n'); };
+
+/* ---------------- import F-PRESS list ---------------- */
+$('doImp').onclick = () => {
+  if (!S.sides.length){ alert('Load the mesh first.'); return; }
+  const text = $('imp').value, byKey = new Map(), missing = [];
+  let n = 0;
+  S.groups = []; S.assign.clear(); S.seq = 0; S.nextGid = 1;
+  for (const line of text.split(/\r?\n/)){
+    let t = line.trim().split(/\s+/).filter(Boolean);
+    if (t.length < 5 || /^[!#*]/.test(t[0])) continue;
+    if (/^[A-Za-z]/.test(t[0])){ S.out.kw = t[0]; $('kw').value = t[0]; t = t.slice(1); }
+    if (t.length < 5) continue;
+    const [, fem, el, side, val] = t;
+    const key = fem + '|' + val;
+    let g = byKey.get(key);
+    if (!g){
+      g = addGroup({name:`${val} @ FEM ${fem}`, value:val, mode:'normal', fem: fem === S.out.fem ? '' : fem});
+      byKey.set(key, g);
+    }
+    const si = S.sideByKey.get(el + ':' + side);
+    if (si === undefined){ missing.push(`${el}:${side}`); continue; }
+    if (!S.sides[si].free && !S.opts.allSides){ S.opts.allSides = true; $('oAll').checked = true; }
+    S.assign.set(si, {g:g.id, t:++S.seq}); n++;
+  }
+  renderGroups(); refresh();
+  if (missing.length) alert(`Imported ${n} sides. Not found in this mesh: ${missing.slice(0,20).join(', ')}${missing.length>20?' …':''}`);
+};
+
+/* ---------------- sessions ---------------- */
+$('saveSess').onclick = () => {
+  const data = {format:'fpress-session', version:1, mesh:{conn:S.connName, nodes:S.meshName},
+    view:{h:S.h, v:S.v, flipH:S.flipH, flipV:S.flipV}, out:S.out, groups:S.groups, active:S.active,
+    assign:[...S.assign].map(([si,a]) => [S.sides[si].el, S.sides[si].side, a.g, a.t])};
+  download('fpress_session.json', JSON.stringify(data, null, 1), 'application/json');
+};
+$('loadSess').onchange = async ev => {
+  const f = ev.target.files[0]; ev.target.value = ''; if (!f) return;
+  try{
+    const d = JSON.parse(await readFile(f));
+    if (d.format !== 'fpress-session') throw new Error('not a session file');
+    if (!S.sides.length) throw new Error('load the mesh first');
+    Object.assign(S.out, d.out || {});
+    $('kw').value = S.out.kw; $('fem').value = S.out.fem; $('startId').value = S.out.start; $('conv').value = S.out.conv; $('order').value = S.out.order;
+    if (d.view){ $('axH').value = d.view.h; $('axV').value = d.view.v; $('flipH').checked = !!d.view.flipH; $('flipV').checked = !!d.view.flipV; onViewChange(); }
+    S.groups = d.groups || []; S.active = d.active; S.nextGid = Math.max(0, ...S.groups.map(g => g.id)) + 1;
+    S.assign.clear(); S.seq = 0;
+    for (const [el,side,g,t] of d.assign || []){
+      const si = S.sideByKey.get(el + ':' + side);
+      if (si !== undefined){ S.assign.set(si, {g, t}); S.seq = Math.max(S.seq, t); if (!S.sides[si].free){ S.opts.allSides = true; $('oAll').checked = true; } }
+    }
+    renderGroups(); refresh();
+  } catch(e){ alert('Could not load session: ' + e.message); }
+};
+
+renderGroups(); refresh();
+</script>
+</body>
+</html>
